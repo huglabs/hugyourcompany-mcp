@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "hugyourcompany": {
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-server/dist/server.js"],
+      "env": {
+        "HUGYOURCOMPANY_API_KEY": "hyd_sk_live_replace_with_your_api_key",
+        "HUGYOURCOMPANY_API_URL": "https://hugyc.io/api/v1"
+      }
+    }
+  }
+}
