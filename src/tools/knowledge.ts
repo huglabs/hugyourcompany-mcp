@@ -69,7 +69,9 @@ export function registerKnowledgeTools(): Tool[] {
       name: 'create_document',
       annotations: hints('write'),
       description:
-        'Create a new document in the knowledge base. Useful for tech teams that want to programmatically add documentation, guides, or API references.',
+        'Create a new document in the knowledge base. Useful for tech teams that want to programmatically add documentation, guides, or API references. ' +
+        "With an agent's key, the document is a draft of the person you act for, only title and content are used, and it may return {status: \"pending_approval\", approval_id}. " +
+        'Put only the document itself in content, without remarks such as "here is the document", then share its url with the person.',
       inputSchema: {
         type: 'object',
         properties: {
