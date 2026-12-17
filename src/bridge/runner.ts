@@ -72,6 +72,14 @@ export abstract class CliRunner {
   protected abstract args(turn: StartTurn): string[];
   protected abstract childEnv(turn: StartTurn): Env;
   protected abstract reader(turn: StartTurn): TurnReader;
+  /** Where the CLI runs: --cwd, unless the CLI needs a folder of the bridge's own. */
+  protected spawnCwd(): string {
+    return this.opts.cwd;
+  }
+  /** What the CLI reads on stdin: the prompt as it is, unless the CLI wants it wrapped. */
+  protected stdin(turn: StartTurn): string {
+    return turn.prompt;
+  }
   /** Removes what the runner keeps on disk. */
   protected cleanup(): void {}
 
@@ -84,7 +92,7 @@ export abstract class CliRunner {
     const runId = turn.run_id;
     const log = this.opts.log ?? (() => {});
     const child = spawn(this.opts.command ?? this.defaultCommand, this.args(turn), {
-      cwd: this.opts.cwd,
+      cwd: this.spawnCwd(),
       env: this.childEnv(turn),
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -97,7 +105,7 @@ export abstract class CliRunner {
     const reader = this.reader(turn);
     let stderr = '';
     child.stdin!.on('error', () => {});
-    child.stdin!.end(turn.prompt);
+    child.stdin!.end(this.stdin(turn));
     child.stderr!.on('data', (d: Buffer) => {
       stderr = (stderr + d.toString()).slice(-STDERR_KEEP);
     });

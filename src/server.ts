@@ -96,6 +96,25 @@ export const SERVER_VERSION: string = (
 
 const API_BASE_URL = process.env.HUGYOURCOMPANY_API_URL || 'https://hugyc.io/api/v1';
 const NODE_ENV = process.env.NODE_ENV || 'development';
+const KEYS_URL = 'https://hugyc.io/api/keys';
+
+export const SERVER_USAGE = `Usage: hugyourcompany-mcp [command] [options]
+
+Commands:
+  (none)                run the MCP server
+  bridge                run an agent's turns on this machine (see: bridge --help)
+  import                upload your Claude Code and Cursor configuration (see: import --help)
+
+Server options:
+  -t, --transport <t>   stdio (default), sse or http
+  -p, --port <n>        port for sse and http (default: 3001)
+  -h, --help            show this help
+  -v, --version         show the version
+
+Environment:
+  HUGYOURCOMPANY_API_KEY   your API key, from ${KEYS_URL}
+  HUGYOURCOMPANY_API_URL   the platform's API (default: https://hugyc.io/api/v1)
+`;
 
 // Initialize client (only if API key is available)
 const client = API_KEY ? new HugYourCompanyClient(API_KEY, API_BASE_URL, process.env.HUGYOURCOMPANY_RUN_ID) : null;
@@ -293,7 +312,7 @@ async function executeToolCall(
       content: [
         {
           type: 'text',
-          text: `Error: MCP tools are unavailable. HUGYOURCOMPANY_API_KEY environment variable is not set.\n\nTo enable MCP tools:\n1. Get your API key from: https://app.hugyourcompany.com/settings/api\n2. Set: export HUGYOURCOMPANY_API_KEY=your-api-key\n3. Restart the MCP server`,
+          text: `Error: MCP tools are unavailable. HUGYOURCOMPANY_API_KEY environment variable is not set.\n\nTo enable MCP tools:\n1. Get your API key from: ${KEYS_URL}\n2. Set: export HUGYOURCOMPANY_API_KEY=your-api-key\n3. Restart the MCP server`,
         },
       ],
       isError: true,
@@ -723,13 +742,13 @@ async function main() {
     if (NODE_ENV === 'production' && config.type === 'stdio') {
       console.error('Error: HUGYOURCOMPANY_API_KEY environment variable is required in production');
       console.error('');
-      console.error('Get your API key from: https://app.hugyourcompany.com/settings/api');
+      console.error(`Get your API key from: ${KEYS_URL}`);
       process.exit(1);
     } else if (config.type === 'stdio') {
       // Development mode: log warning but continue without API key
       console.warn('⚠️  WARNING: HUGYOURCOMPANY_API_KEY not set. MCP tools will be unavailable.');
       console.warn('   To enable MCP tools in development, set: export HUGYOURCOMPANY_API_KEY=your-api-key');
-      console.warn('   Get your API key from: https://app.hugyourcompany.com/settings/api');
+      console.warn(`   Get your API key from: ${KEYS_URL}`);
     }
   }
   
@@ -811,6 +830,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
         console.error('Fatal error:', error);
         process.exit(1);
       });
+  } else if (process.argv[2] === '-h' || process.argv[2] === '--help') {
+    process.stdout.write(SERVER_USAGE);
+  } else if (process.argv[2] === '-v' || process.argv[2] === '--version') {
+    process.stdout.write(`${SERVER_VERSION}\n`);
   } else {
     main().catch((error) => {
       console.error('Fatal error:', error);

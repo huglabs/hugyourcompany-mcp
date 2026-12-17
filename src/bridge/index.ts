@@ -4,11 +4,30 @@ import { BRIDGE_USAGE, parseBridgeArgs } from './args.js';
 import { BridgeConnection } from './connection.js';
 import { ClaudeCodeRunner, claudeCodeVersion } from './claude-code.js';
 import { CodexRunner, codexApiKeyInUse, codexVersion } from './codex.js';
+import { AntigravityRunner, antigravityApiKeyInUse, antigravityCommand, antigravityVersion } from './antigravity.js';
 import type { CliRunner } from './runner.js';
 
 /**
+ * execArgv with each --import or --loader package made an absolute URL. The CLI starts the MCP
+ * server from its own folder, where a bare name such as tsx would not resolve.
+ */
+export function loaderArgs(execArgv: string[], resolve: (name: string) => string = (n) => import.meta.resolve(n)): string[] {
+  return execArgv.map((arg, i) => {
+    const flag = execArgv[i - 1];
+    if ((flag === '--import' || flag === '--loader') && !/^(\.|\/|file:|data:)/.test(arg)) {
+      try {
+        return resolve(arg);
+      } catch {
+        return arg;
+      }
+    }
+    return arg;
+  });
+}
+
+/**
  * `hugyourcompany-mcp bridge`: keeps this machine connected to the platform and runs the agent's
- * turns with the local Claude Code or Codex. Resolves with the process exit code.
+ * turns with the local Claude Code, Codex or Antigravity CLI. Resolves with the process exit code.
  */
 export async function runBridge(argv: string[], server: { script: string; version: string }): Promise<number> {
   const log = (msg: string) => console.error(`[bridge] ${msg}`);
@@ -31,14 +50,17 @@ export async function runBridge(argv: string[], server: { script: string; versio
   }
 
   const codex = config.runtime === 'codex';
+  const agy = config.runtime === 'antigravity';
   let runtimeVersion: string;
   try {
-    runtimeVersion = codex ? await codexVersion() : await claudeCodeVersion();
+    runtimeVersion = codex ? await codexVersion() : agy ? await antigravityVersion(antigravityCommand(process.env)) : await claudeCodeVersion();
   } catch {
     console.error(
       codex
         ? 'Error: the `codex` command was not found; install Codex (npm i -g @openai/codex) and sign in first'
-        : 'Error: the `claude` command was not found; install Claude Code and sign in first'
+        : agy
+          ? 'Error: the `agy` command was not found; install the Antigravity CLI (antigravity.google/download) and sign in first'
+          : 'Error: the `claude` command was not found; install Claude Code and sign in first'
     );
     return 2;
   }
@@ -52,7 +74,7 @@ export async function runBridge(argv: string[], server: { script: string; versio
     apiKey: config.apiKey,
     apiUrl: config.apiUrl,
     // The same package, over stdio; execArgv keeps a loader such as tsx when run from source.
-    mcpServer: { command: process.execPath, args: [...process.execArgv, server.script, '--transport=stdio'] },
+    mcpServer: { command: process.execPath, args: [...loaderArgs(process.execArgv), server.script, '--transport=stdio'] },
     log,
   };
   const sink = {
@@ -61,7 +83,9 @@ export async function runBridge(argv: string[], server: { script: string; versio
   };
   const runner: CliRunner = codex
     ? new CodexRunner({ ...options, apiKeyInUse: () => codexBillsKey }, sink)
-    : new ClaudeCodeRunner(options, sink);
+    : agy
+      ? new AntigravityRunner(options, sink)
+      : new ClaudeCodeRunner(options, sink);
 
   conn = new BridgeConnection({
     url: config.wsUrl,
@@ -73,12 +97,12 @@ export async function runBridge(argv: string[], server: { script: string; versio
       runtime: config.runtime,
       runtime_version: runtimeVersion,
       bridge_version: server.version,
-      api_key_in_use: codex ? !!codexBillsKey : !!process.env.ANTHROPIC_API_KEY,
+      api_key_in_use: codex ? !!codexBillsKey : agy ? antigravityApiKeyInUse(process.env) : !!process.env.ANTHROPIC_API_KEY,
     },
     handlers: {
       onWelcome: (w) =>
         log(
-          `connected as ${w.agent.name} from ${config.machine}; ${codex ? 'Codex (experimental)' : 'Claude Code'} working in ${config.cwd}${config.allowEdits ? ' (edits allowed)' : ' (read only)'}`
+          `connected as ${w.agent.name} from ${config.machine}; ${codex ? 'Codex (experimental)' : agy ? 'Antigravity CLI (experimental)' : 'Claude Code'} working in ${config.cwd}${config.allowEdits ? ' (edits allowed)' : ' (read only)'}`
         ),
       onStartTurn: (turn) => {
         runner.start(turn);

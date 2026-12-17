@@ -413,7 +413,7 @@ cp -r mcp-server/skills/hugyourcompany /path/to/project/.claude/skills/
 
 The skill expects the server under the name `hugyourcompany`, as in the `claude mcp add` command above. Copy it again after updating this package: its routing table is generated from the platform's own (`npm run docs:tools`).
 
-## Bridge: run an agent's work with your own Claude Code or Codex
+## Bridge: run an agent's work with your own Claude Code, Codex or Antigravity CLI
 
 An agent whose runtime is **bridge** does its turns on your machine, with your own Claude Code and its subscription (or your `ANTHROPIC_API_KEY`), instead of on the platform. The bridge keeps an outbound WebSocket to the platform; nothing listens on your machine.
 
@@ -426,7 +426,7 @@ hugyourcompany-mcp bridge --agent ana --cwd ~/work/repo
 | Flag | Default | |
 |---|---|---|
 | `--agent <slug>` | — | checked against the key's agent; the command stops if they differ |
-| `--runtime <name>` | `claude-code` | or `codex` (experimental, see below); Gemini CLI comes later |
+| `--runtime <name>` | `claude-code` | or `codex` or `antigravity` (both experimental, see below) |
 | `--cwd <dir>` | current directory | the only directory the CLI may read |
 | `--machine <name>` | hostname | how the platform shows this machine |
 | `--allow-edits` | off | also lets the CLI edit and write files in `--cwd` |
@@ -449,6 +449,16 @@ What Codex may do differs from Claude Code. Codex has no file-reading tools of i
 Codex's stream does not say how a turn is billed, so the bridge asks `codex login status`. A plan shows as tokens with no cost, like Claude Code on a subscription. An API key shows as `api`, also at cost 0, because Codex reports no price.
 
 The agent's model tier (Haiku, Sonnet, Opus) only applies to Claude Code. For Codex, set a specific model on the agent's Runtime tab, or leave it empty for Codex's own default.
+
+### Antigravity CLI (experimental)
+
+`--runtime antigravity` runs each turn with Google's Antigravity CLI (`agy`), which took over the Google AI plans from the Gemini CLI. Install it (`curl -fsSL https://antigravity.google/cli/install.sh | bash`) and sign in once with `agy login --no-browser` (or set `GEMINI_API_KEY`). The installer puts it in `~/.gemini/bin`, which the bridge also looks in when `agy` is not on your `PATH`.
+
+It was checked against real `agy` turns (1.5.31 and 1.5.32), and ran a platform task end to end on 2026-12-16: the agent read the task over MCP, asked a question with `ask_user`, and once answered, resumed the same conversation, read `--cwd` and commented on the task. It is still marked experimental while few people have run it.
+
+`agy` reads MCP servers only from a file, so the bridge runs it from its own folder, `~/.hugyourcompany/agy`, whose `.agents/mcp_config.json` names the platform's server, and adds `--cwd` with `--add-dir`. Nothing is written in `--cwd` or in your `~/.gemini`; your sign-in stays where `agy login` put it. The permission rules go with `--settings`, for that turn only: the platform's tools are allowed by name, because `agy` denies a tool with no rule without telling anyone. Without `--allow-edits` it may read `--cwd` but not write files or run commands; a denied write shows as a failed tool call in the run. With `--allow-edits` it writes in `--cwd` and runs commands in its terminal sandbox. It never spends paid AI credits past your plan (`useG1Credits: false`), and its self-update is off while the bridge runs it.
+
+The prompt goes on stdin as one stream-json event, and a turn resumes its conversation with `--conversation`. A Google account plan shows as tokens with no cost; `GEMINI_API_KEY` or `AGY_ADC_AUTH=true` shows as `api`, also at cost 0, because the stream reports no price. As with Codex, set a specific model on the Runtime tab (`agy models` lists them), or leave it empty for the CLI's default.
 
 ## Import: bring your local Claude Code and Cursor setup
 

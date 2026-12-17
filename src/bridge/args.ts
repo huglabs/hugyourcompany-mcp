@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from 'node:path';
 
 type Env = Record<string, string | undefined>;
 
-export const BRIDGE_RUNTIMES = ['claude-code', 'codex'] as const;
+export const BRIDGE_RUNTIMES = ['claude-code', 'codex', 'antigravity'] as const;
 export type BridgeRuntime = (typeof BRIDGE_RUNTIMES)[number];
 
 export interface BridgeConfig {
@@ -19,13 +19,14 @@ export interface BridgeConfig {
 
 export const BRIDGE_USAGE = `Usage: hugyourcompany-mcp bridge [options]
 
-Runs your agent's turns on this machine with your own Claude Code or Codex.
+Runs your agent's turns on this machine with your own Claude Code, Codex or Antigravity CLI.
 
 Options:
   --agent <slug>        the agent this bridge serves (its key decides; this is a check)
-  --runtime <name>      claude-code (default) or codex (experimental)
+  --runtime <name>      claude-code (default), codex or antigravity (both experimental)
   --cwd <dir>           the only directory the CLI may read (default: the current one);
-                        Codex reads it with shell commands in a read-only sandbox
+                        Codex reads it with shell commands in a read-only sandbox;
+                        Antigravity runs from ~/.hugyourcompany/agy and reads it as an added folder
   --machine <name>      how the platform shows this machine (default: the hostname)
   --allow-edits         let the CLI also edit files in --cwd
   --token <hya_...>     the agent's key; prefer HUGYOURCOMPANY_API_KEY, a token here
